@@ -10,3 +10,4 @@ tests/__snapshots__/*
 tests/samples/exports/*
 tests/samples/profiles/*
 .DS_Store
+.pint.result.cache

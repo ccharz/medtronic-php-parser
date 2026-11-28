@@ -8,12 +8,14 @@
     ],
     "type": "library",
     "require": {
-        "php": "^8.3",
+        "php": "^8.5 | ^8.6",
         "smalot/pdfparser": "^2.8"
     },
     "require-dev": {
         "laravel/pint": "^1.14",
+        "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^11.0",
+        "rector/rector": "^2.9",
         "spatie/phpunit-snapshot-assertions": "^5.1"
     },
     "license": "MIT",
