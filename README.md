@@ -1,63 +1,55 @@
 # Medtronic PHP Parser
 
-With this library you can parse data from export files available in the medtronic carelink center
+Parse CSV data exports and PDF device settings reports from Medtronic CareLink.
 
-### Requirements
+## Requirements
 
-- **[PHP 8.3+](https://php.net/releases/)**
+- PHP 8.5+
 
-### Installation
-
-Use [Composer](https://getcomposer.org) to install this library into your project:
+## Installation
 
 ```bash
-composer require "ccharz/medtronic-php-parser"
-```
-
-## Basal Rates, Carb Ratio factors, Target Blood Sugar and Correction Factors
-
-> **Important:** Currently only exports in **german** with units in **mg/dl** are supported
-
-### Usage
-
-```php
-use Ccharz\MedtronicParser\ProfileParser;
-
-$filepath = 'path/to/your/medtronic-profile.pdf';
-
-$result = (new ProfileParser($filepath, 'de', 'Europe/Vienna'))->parse();
-
-var_dump($result);
+composer require ccharz/medtronic-php-parser
 ```
 
 ## CSV Data
 
-### Usage
-
-To get all data from the csv use the following code
+Reads pump, sensor and auto insulin data from a CareLink CSV export.
 
 ```php
-use Ccharz\MedtronicParser\ProfileParser;
-$filepath = 'path/to/your/medtronic-export.csv';
+use Ccharz\MedtronicParser\CsvParser;
 
-$importer = new CsvParser($filepath, 'Europe/Vienna');
+$parser = new CsvParser('path/to/export.csv', 'Europe/Vienna');
 
 $lines = [];
 
-$importer->parse(function (
-    string $type,
-    array $values
-) use (&$lines) {
+$parser->parse(function (string $type, array $values) use (&$lines): void {
     $lines[$type][] = $values;
 });
+```
 
-var_dump($lines);
+`$type` is `pump`, `sensor` or `auto`. Each `$values` array contains the row's non-empty columns plus a `datetime` key.
+
+## Device Settings (PDF)
+
+Reads basal rates, carb ratios, correction factors, target blood sugar and active insulin time from a CareLink PDF report.
+
+> **Note:** Only German reports with units in mg/dL are supported right now.
+
+```php
+use Ccharz\MedtronicParser\ProfileParser;
+
+$profile = (new ProfileParser('path/to/report.pdf', 'de', 'Europe/Vienna'))->parse();
 ```
 
 ## Testing
 
-For privacy reasons the test data is not included in the repository
+```bash
+composer test
+```
+
+The test data isn't included, for privacy reasons. To run the tests, put your own files in `tests/samples/exports/` (CSV) and `tests/samples/profiles/` (PDF).
 
 ## License
 
-This library is an open-sourced software licensed under the [MIT license](LICENSE).
+MIT. See [LICENSE](LICENSE).
