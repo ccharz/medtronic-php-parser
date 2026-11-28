@@ -203,10 +203,6 @@ class ProfileParser
      */
     protected function getCarbRatioFactor(): array
     {
-        if ($this->getIndex('carb_ratio_factor') === []) {
-            return [];
-        }
-
         $carb_ratio_factor_index = $this->getIndex('carb_ratio_factor')[0];
 
         $lines = $this->parseTable($carb_ratio_factor_index - 1, 8, 3);
@@ -226,10 +222,6 @@ class ProfileParser
 
     protected function getMinutesOfInsulinAction(): ?int
     {
-        if ($this->getIndex('insulin_action_in_minutes') === []) {
-            return null;
-        }
-
         $insulin_action_index = $this->getIndex('insulin_action_in_minutes')[0];
 
         $line = $this->parseTable($insulin_action_index, 1, 2)[0];
