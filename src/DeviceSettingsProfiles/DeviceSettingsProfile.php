@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser\DeviceSettingsProfiles;
 
+use Ccharz\MedtronicParser\Data\BasalProfile;
+use Ccharz\MedtronicParser\Data\BasalProfileValue;
 use Ccharz\MedtronicParser\Data\DeviceSettings;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use InvalidArgumentException;
 use UnexpectedValueException;
 
@@ -18,8 +21,7 @@ abstract class DeviceSettingsProfile
 
     public function __construct(
         public DeviceSettings $deviceSettings,
-
-        /** @var array<int, array{array<int, mixed>, string}> */
+        protected readonly DateTimeZone $timezone,
     ) {
         $this->deviceSettings->device_settings_profile ??= static::identifier();
     }
@@ -40,7 +42,8 @@ abstract class DeviceSettingsProfile
     {
         $result = DateTimeImmutable::createFromFormat(
             'd.m.Y, H:i',
-            $text
+            $text,
+            $this->timezone
         );
 
         if ($result === false) {
@@ -135,6 +138,86 @@ abstract class DeviceSettingsProfile
     }
 
     /**
+     * Reads one table row as trimmed cells, or null when the row runs past the end of the page.
+     *
+     * @return list<string>|null
+     */
+    protected function readRow(int $index, int $row, int $cols): ?array
+    {
+        $row_content = [];
+
+        for ($col = 0; $col < $cols; $col++) {
+            $table_index = $index + ($row * $cols) + $col;
+
+            if (! isset($this->pdf_page_content[$table_index])) {
+                return null;
+            }
+
+            $row_content[] = trim($this->pdf_page_content[$table_index][1]);
+        }
+
+        return $row_content;
+    }
+
+    /**
+     * A row made only of placeholder cells ("<>" or "--") marks the end of a table.
+     *
+     * @param  list<string>  $row_content
+     */
+    protected function rowIsEmpty(array $row_content): bool
+    {
+        foreach ($row_content as $cell) {
+            if ($cell !== '<>' && $cell !== '--') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Basal profile names for the current page: page 2 of a two-page report holds profiles 4 and up.
+     *
+     * @return list<string>
+     */
+    protected function basalProfileNames(): array
+    {
+        foreach ($this->pdf_page_content as [, $text]) {
+            if (str_starts_with(trim($text), 'Geräteeinstellungen (2 von 2)')) {
+                return ['Basal 4', 'Basal 5', 'Arbeitstag', 'Urlaubstag', 'Krankheitstag'];
+            }
+        }
+
+        return ['Basal 1', 'Basal 2', 'Basal 3'];
+    }
+
+    protected function parseBasalProfile(string $name, int $index, int $cols): BasalProfile
+    {
+        $values = [];
+
+        for ($row = 0; $row < 30; $row++) {
+            $row_content = $this->readRow($index, $row, $cols);
+
+            if ($row_content === null || $this->rowIsEmpty($row_content)) {
+                break;
+            }
+
+            if ($row_content[0] === 'Zeit' && $row_content[1] === 'I.E./h') {
+                break;
+            }
+
+            $time = $this->parseTime($row_content[0]);
+            $value = $this->parseFloat($row_content[1]);
+
+            $values[] = new BasalProfileValue($time[0], $time[1], $value);
+        }
+
+        return new BasalProfile($name, $values);
+    }
+
+    /**
+     * Stops at the end of the page, at a placeholder row, or when the handler returns false.
+     *
      * @template T
      *
      * @param  Closure(list<string>): (T|false)  $handler  Return false to stop parsing
@@ -145,12 +228,10 @@ abstract class DeviceSettingsProfile
         $output = [];
 
         for ($row = 0; $row < $rows; $row++) {
-            $row_content = [];
+            $row_content = $this->readRow($index, $row, $cols);
 
-            for ($col = 0; $col < $cols; $col++) {
-                $table_index = $index + ($row * $cols) + $col;
-
-                $row_content[] = $this->getPageText($table_index);
+            if ($row_content === null || $this->rowIsEmpty($row_content)) {
+                break;
             }
 
             $result = $handler($row_content);

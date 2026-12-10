@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser\DeviceSettingsProfiles;
 
-use Ccharz\MedtronicParser\Data\BasalProfile;
-use Ccharz\MedtronicParser\Data\BasalProfileValue;
 use Ccharz\MedtronicParser\Data\CarbFactor;
 use Ccharz\MedtronicParser\Data\CorrectionFactor;
 use Ccharz\MedtronicParser\Data\TargetBloodGlucose;
@@ -25,36 +23,6 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
         return strpos($pdf_page_content[5][1] ?? '', 'Geräteeinstellungen ') === 0;
     }
 
-    private function parseBasalProfile(string $name, int $index): BasalProfile
-    {
-        $cols = 3;
-        $values = [];
-        for ($row = 0; $row < 30; $row++) {
-            $row_content = [];
-
-            for ($col = 0; $col < $cols; $col++) {
-                $table_index = $index + ($row * $cols) + $col;
-
-                $row_content[] = $this->getPageText($table_index);
-            }
-
-            if ($row_content[0] === 'Zeit' && $row_content[1] === 'I.E./h') {
-                break;
-            }
-
-            if (in_array($row_content, [['<>', '<>', '<>'], ['--', '<>', '<>'], ['--', '--', '<>']], true)) {
-                break;
-            }
-
-            $time = $this->parseTime($row_content[0]);
-            $value = $this->parseFloat($row_content[1]);
-
-            $values[] = new BasalProfileValue($time[0], $time[1], $value);
-        }
-
-        return new BasalProfile($name, $values);
-    }
-
     /**
      * @param  array<int, array{array<int, mixed>, string}>  $pdf_page_content
      */
@@ -62,11 +30,7 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
     {
         $this->pdf_page_content = array_reverse($pdf_page_content);
 
-        $basal_profiles = [
-            'Basal 1',
-            'Basal 2',
-            'Basal 3',
-        ];
+        $basal_profiles = $this->basalProfileNames();
 
         foreach ($this->pdf_page_content as $index => [, $text]) {
             $text = trim($text);
@@ -79,26 +43,16 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
 
             $segment = $this->getSegmentIdentifier($index);
 
-            if (str_starts_with($segment, 'Geräteeinstellungen (1 von 2)')) {
-                $basal_profiles = [
-                    'Basal 4',
-                    'Basal 5',
-                    'Arbeitstag',
-                    'Urlaubstag',
-                    'Krankheitstag',
-                ];
-
-                continue;
-            }
-
             if (str_starts_with($segment, 'SmartGuard;SmartGuard;')) {
                 $this->deviceSettings->smartguard_enabled = $this->parseBool($this->getPageText($index + 2));
                 $this->deviceSettings->smartguard_target = $this->parseBloodGlucose($this->getPageText($index + 4));
                 $this->deviceSettings->smartguard_autocorrection_enabled = $this->parseBool($this->getPageText($index + 6));
+
+                continue;
             }
 
-            if (str_starts_with($segment, 'Wirkdauer aktiv. Insul.;(h:mm);')) {
-                $time = $this->parseTime($this->getPageText($index + 2));
+            if (str_starts_with($segment, 'Wirkdauer aktiv. Insul.;')) {
+                $time = $this->parseTime($this->getPageText($index + 1));
 
                 $this->deviceSettings->insulin_action_in_minutes = ($time[0] * 60) + $time[1];
 
@@ -107,7 +61,7 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
 
             if (str_starts_with($segment, 'Korrekturfaktor;Zeit;Verhältnis')) {
                 $this->deviceSettings->carb_factors = $this->parseTable($index + 3, 8, 3, function (array $cols): CarbFactor|false {
-                    if ($cols[0] === 'Zeit' || $cols === ['<>', '<>', '<>']) {
+                    if ($cols[0] === 'Zeit') {
                         return false;
                     }
 
@@ -122,7 +76,7 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
 
             if (str_starts_with($segment, 'Zeit;K-Faktor;')) {
                 $this->deviceSettings->correction_factors = $this->parseTable($index + 2, 8, 3, function (array $cols): CorrectionFactor|false {
-                    if ($cols[0] === 'Zeit' || $cols === ['<>', '<>', '<>']) {
+                    if ($cols[0] === 'Zeit') {
                         return false;
                     }
 
@@ -137,7 +91,7 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
 
             if (str_starts_with($segment, 'Zeit;Niedr.;Hoch')) {
                 $this->deviceSettings->target_blood_glucose = $this->parseTable($index + 3, 8, 4, function (array $cols): TargetBloodGlucose|false {
-                    if ($cols[0] === 'Voreingestellter Bolus' || $cols === ['<>', '<>', '<>', '<>']) {
+                    if ($cols[0] === 'Voreingestellter Bolus') {
                         return false;
                     }
 
@@ -153,7 +107,7 @@ final class DeviceSettingsProfileDeV1 extends DeviceSettingsProfile
 
             /** Basal Profiles */
             if (str_starts_with($segment, 'Zeit;I.E./h;<>')) {
-                $this->deviceSettings->basal_profiles[] = $this->parseBasalProfile(array_shift($basal_profiles) ?? '', $index + 3);
+                $this->deviceSettings->basal_profiles[] = $this->parseBasalProfile(array_shift($basal_profiles) ?? '', $index + 3, 3);
 
                 continue;
             }

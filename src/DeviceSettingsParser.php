@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser;
 
+use DateTimeInterface;
 use Ccharz\MedtronicParser\Data\DeviceSettings;
 use Ccharz\MedtronicParser\DeviceSettingsProfiles\DeviceSettingsProfileDeV1;
 use Ccharz\MedtronicParser\DeviceSettingsProfiles\DeviceSettingsProfileDeV2;
+use DateTimeZone;
 use Smalot\PdfParser\Parser;
 use UnexpectedValueException;
 
@@ -24,6 +26,7 @@ class DeviceSettingsParser
         $pages = $pdf->getPages();
         $deviceSettingsProfile = null;
         $deviceSettings = new DeviceSettings;
+        $timezone = new DateTimeZone($this->timezone);
 
         foreach ($pages as $page) {
             $page_content = $page->getDataTm();
@@ -36,7 +39,8 @@ class DeviceSettingsParser
                 ] as $deviceSettingsProfileVersion) {
                     if ($deviceSettingsProfileVersion::detect($page_content)) {
                         $deviceSettingsProfile = new $deviceSettingsProfileVersion(
-                            $deviceSettings
+                            $deviceSettings,
+                            $timezone
                         );
                         $is_device_settings_page = true;
                         break;
@@ -58,18 +62,27 @@ class DeviceSettingsParser
             throw new UnexpectedValueException('PDF Version / Locale not detected');
         }
 
-        return $deviceSettings;
-        /*$this->parseFile($this->filepath);
+        $this->assertComplete($deviceSettings);
 
-        return [
-            'created_at' => $this->getDate(),
-            'smartguard' => $this->getSmartGuard(),
-            'correction_factor' => $this->getCorrectionFactor(),
-            /*
-            'basal_rates' => $this->getBasalRates(),
-            'target_blood_sugar' => $this->getTargetBloodSugar(),
-            'carb_ratio_factor' => $this->getCarbRatioFactor(),
-            // 'insulin_action_in_minutes' => $this->getMinutesOfInsulinAction(),
-        ];*/
+        return $deviceSettings;
+    }
+
+    /**
+     * @throws UnexpectedValueException when a required section was not found in the report
+     */
+    private function assertComplete(DeviceSettings $deviceSettings): void
+    {
+        $missing = array_keys(array_filter([
+            'creation date' => !$deviceSettings->date instanceof DateTimeInterface,
+            'basal profiles' => $deviceSettings->basal_profiles === [],
+            'correction factors' => $deviceSettings->correction_factors === [],
+            'carb factors' => $deviceSettings->carb_factors === [],
+            'target blood glucose' => $deviceSettings->target_blood_glucose === [],
+            'active insulin time' => $deviceSettings->insulin_action_in_minutes === null,
+        ]));
+
+        if ($missing !== []) {
+            throw new UnexpectedValueException('Missing '.implode(', ', $missing).' in device settings report');
+        }
     }
 }

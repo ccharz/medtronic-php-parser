@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser\DeviceSettingsProfiles;
 
-use Ccharz\MedtronicParser\Data\BasalProfile;
-use Ccharz\MedtronicParser\Data\BasalProfileValue;
 use Ccharz\MedtronicParser\Data\CarbFactor;
 use Ccharz\MedtronicParser\Data\CorrectionFactor;
 use Ccharz\MedtronicParser\Data\TargetBloodGlucose;
@@ -28,36 +26,6 @@ final class DeviceSettingsProfileDeV2 extends DeviceSettingsProfile
         return strpos($pdf_page_content[0][1] ?? '', 'Geräteeinstellungen ') === 0;
     }
 
-    private function parseBasalProfile(string $name, int $index): BasalProfile
-    {
-        $cols = 2;
-        $values = [];
-        for ($row = 0; $row < 30; $row++) {
-            $row_content = [];
-
-            for ($col = 0; $col < $cols; $col++) {
-                $table_index = $index + ($row * $cols) + $col;
-
-                $row_content[] = $this->getPageText($table_index);
-            }
-
-            if ($row_content[0] === 'Zeit' && $row_content[1] === 'I.E./h') {
-                break;
-            }
-
-            if ($row_content[0] === '--' && $row_content[1] === '--') {
-                break;
-            }
-
-            $time = $this->parseTime($row_content[0]);
-            $value = $this->parseFloat($row_content[1]);
-
-            $values[] = new BasalProfileValue($time[0], $time[1], $value);
-        }
-
-        return new BasalProfile($name, $values);
-    }
-
     /**
      * @param  array<int, array{array<int, mixed>, string}>  $pdf_page_content
      */
@@ -65,7 +33,7 @@ final class DeviceSettingsProfileDeV2 extends DeviceSettingsProfile
     {
         $this->pdf_page_content = $pdf_page_content;
 
-        $basal_profiles = [];
+        $basal_profiles = $this->basalProfileNames();
 
         foreach ($this->pdf_page_content as $index => [, $text]) {
             $text = trim($text);
@@ -77,28 +45,6 @@ final class DeviceSettingsProfileDeV2 extends DeviceSettingsProfile
             }
 
             $segment = $this->getSegmentIdentifier($index);
-
-            if (str_starts_with($segment, 'Geräteeinstellungen (1 von 2)')) {
-                $basal_profiles = [
-                    'Basal 1',
-                    'Basal 2',
-                    'Basal 3',
-                ];
-
-                continue;
-            }
-
-            if (str_starts_with($segment, 'Geräteeinstellungen (2 von 2)')) {
-                $basal_profiles = [
-                    'Basal 4',
-                    'Basal 5',
-                    'Arbeitstag',
-                    'Urlaubstag',
-                    'Krankheitstag',
-                ];
-
-                continue;
-            }
 
             if (str_starts_with($segment, 'SmartGuard;SmartGuard;')) {
                 $this->deviceSettings->smartguard_enabled = $this->parseBool($this->getPageText($index + 2));
@@ -164,7 +110,7 @@ final class DeviceSettingsProfileDeV2 extends DeviceSettingsProfile
 
             /** Basal Profiles */
             if (str_starts_with($segment, 'Zeit;I.E./h;')) {
-                $this->deviceSettings->basal_profiles[] = $this->parseBasalProfile(array_shift($basal_profiles) ?? '', $index + 2);
+                $this->deviceSettings->basal_profiles[] = $this->parseBasalProfile(array_shift($basal_profiles) ?? '', $index + 2, 2);
 
                 continue;
             }
