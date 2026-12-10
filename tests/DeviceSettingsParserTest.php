@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser\Tests;
 
-use Ccharz\MedtronicParser\ProfileParser;
+use Ccharz\MedtronicParser\DeviceSettingsParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Spatie\Snapshots\MatchesSnapshots;
 
-final class ProfileParserTest extends TestCase
+final class DeviceSettingsParserTest extends TestCase
 {
     use MatchesSnapshots;
 
@@ -29,9 +29,9 @@ final class ProfileParserTest extends TestCase
     #[DataProvider('basicParsingProvider')]
     public function test_basic_parsing(string $filepath): void
     {
-        $importer = new ProfileParser($filepath, 'de', 'Europe/Vienna');
+        $parser = new DeviceSettingsParser($filepath, 'Europe/Vienna');
 
-        $result = $importer->parse();
+        $result = $parser->parse();
 
         $this->assertMatchesJsonSnapshot($result);
     }
