@@ -41,7 +41,7 @@ abstract class DeviceSettingsProfile
     protected function getDate(string $text): ?DateTimeInterface
     {
         $result = DateTimeImmutable::createFromFormat(
-            'd.m.Y, H:i',
+            'd.m.Y',
             $text,
             $this->timezone
         );
@@ -50,7 +50,7 @@ abstract class DeviceSettingsProfile
             throw new UnexpectedValueException('Invalid date "'.$text.'"');
         }
 
-        return $result;
+        return $result->setTime(0, 0, 0, 0);
     }
 
     protected function getSegmentIdentifier(int $index): string

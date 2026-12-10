@@ -38,13 +38,13 @@ final class DeviceSettingsProfileDeV2 extends DeviceSettingsProfile
         foreach ($this->pdf_page_content as $index => [, $text]) {
             $text = trim($text);
 
-            if (strpos($text, 'Generiert: ') === 0) {
-                $this->deviceSettings->date ??= $this->getDate(substr($text, 11));
+            $segment = $this->getSegmentIdentifier($index);
+
+            if (str_starts_with($segment, 'Simplera')) {
+                $this->deviceSettings->date ??= $this->getDate($this->getPageText($index + 1));
 
                 continue;
             }
-
-            $segment = $this->getSegmentIdentifier($index);
 
             if (str_starts_with($segment, 'SmartGuard;SmartGuard;')) {
                 $this->deviceSettings->smartguard_enabled = $this->parseBool($this->getPageText($index + 2));
