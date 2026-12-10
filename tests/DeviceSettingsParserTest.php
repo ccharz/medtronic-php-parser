@@ -14,16 +14,19 @@ final class DeviceSettingsParserTest extends TestCase
     use MatchesSnapshots;
 
     /**
-     * @return array<int,string[]>
+     * @return array<string,string[]>
      */
     public static function basicParsingProvider(): array
     {
-        $files = glob(__DIR__.'/samples/profiles/*.pdf');
+        $files = glob(__DIR__.'/samples/profiles/*.pdf') ?: [];
 
-        return array_map(
-            static fn (string $filepath): array => [$filepath],
-            $files ?: []
-        );
+        $tests = [];
+
+        foreach ($files as $filepath) {
+            $tests[basename($filepath)] = [$filepath];
+        }
+
+        return $tests;
     }
 
     #[DataProvider('basicParsingProvider')]

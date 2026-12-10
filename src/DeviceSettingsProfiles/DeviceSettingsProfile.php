@@ -121,7 +121,7 @@ abstract class DeviceSettingsProfile
 
     protected function parseBloodGlucose(string $text): int
     {
-        if (str_ends_with($text, ' mg/dl')) {
+        if (str_ends_with(strtolower($text), ' mg/dl')) {
             return $this->parseInteger(mb_substr($text, 0, -6));
         }
 

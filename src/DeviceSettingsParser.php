@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ccharz\MedtronicParser;
 
-use DateTimeInterface;
 use Ccharz\MedtronicParser\Data\DeviceSettings;
 use Ccharz\MedtronicParser\DeviceSettingsProfiles\DeviceSettingsProfileDeV1;
 use Ccharz\MedtronicParser\DeviceSettingsProfiles\DeviceSettingsProfileDeV2;
+use DateTimeInterface;
 use DateTimeZone;
 use Smalot\PdfParser\Parser;
 use UnexpectedValueException;
@@ -55,7 +55,6 @@ class DeviceSettingsParser
             }
 
             $deviceSettingsProfile->parsePage($page_content);
-
         }
 
         if ($deviceSettings->device_settings_profile === null) {
@@ -73,7 +72,7 @@ class DeviceSettingsParser
     private function assertComplete(DeviceSettings $deviceSettings): void
     {
         $missing = array_keys(array_filter([
-            'creation date' => !$deviceSettings->date instanceof DateTimeInterface,
+            'creation date' => ! $deviceSettings->date instanceof DateTimeInterface,
             'basal profiles' => $deviceSettings->basal_profiles === [],
             'correction factors' => $deviceSettings->correction_factors === [],
             'carb factors' => $deviceSettings->carb_factors === [],
